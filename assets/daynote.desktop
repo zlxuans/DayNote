@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=日笺 DayNote
+GenericName=日历清单
+Comment=安排每日待办和桌面便签
+Exec=daynote
+Icon=daynote
+StartupWMClass=daynote
+Terminal=false
+Type=Application
+Categories=Office;Calendar;
+Keywords=日历;便签;待办;Calendar;Todo;

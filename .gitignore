@@ -1,0 +1,9 @@
+build/
+dist/
+*.user
+*.db
+*.db-*
+settings.ini
+__pycache__/
+*.pyc
+.env

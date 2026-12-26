@@ -1,0 +1,24 @@
+name: 申请适配其他系统或版本
+description: 希望在其他发行版、桌面环境、架构或操作系统上使用日笺
+title: "[适配请求] "
+body:
+  - type: input
+    id: platform
+    attributes:
+      label: 系统和版本
+      placeholder: 例如 Ubuntu 24.04、Debian 13、Windows 11 或 macOS
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 处理器架构与桌面环境（如了解）
+      placeholder: 例如 ARM64、GNOME、Wayland
+  - type: textarea
+    id: needs
+    attributes:
+      label: 最希望使用哪些功能？
+      description: 可补充期望的安装格式、遇到的问题或是否愿意测试。请勿上传私人待办、数据库或凭据。
+      placeholder: 例如希望在 Wayland 双屏下固定今日便签并使用全局快捷键。
+    validations:
+      required: true

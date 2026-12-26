@@ -1,0 +1,14 @@
+{
+  "seconds": 30.031,
+  "ticks": 0,
+  "tick_hz": 100,
+  "cpu_percent": 0.0,
+  "context_switches": 1,
+  "memory_KiB": {
+    "Rss": 50364,
+    "Pss": 27405,
+    "Pss_Anon": 8168,
+    "Private_Clean": 14748,
+    "Private_Dirty": 8168
+  }
+}
