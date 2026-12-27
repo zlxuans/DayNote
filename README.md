@@ -16,10 +16,10 @@
 
 ## 三步开始使用
 
-1. 从 [GitHub Releases](https://github.com/zlxuans/DayNote/releases/latest) 下载适合系统的 `.deb` 包。在下载目录打开终端，安装 v1.1.0 可执行以下命令。
+1. 从 [GitHub Releases](https://github.com/zlxuans/DayNote/releases/latest) 下载适合系统的 `.deb` 包。在下载目录打开终端，安装 v1.1.1 可执行以下命令。
 
    ```bash
-   sudo apt install ./daynote_1.1.0_amd64.deb
+   sudo apt install ./daynote_1.1.1_amd64.deb
    ```
 
 2. 从应用菜单打开「日笺 DayNote」，按 `Ctrl + Alt + N` 输入 `明天下午3点开组会 #科研 !高`。确认识别出的日期、时间、标签和优先级后保存。
@@ -58,6 +58,8 @@
 v1.0.0 在一台 Ubuntu 22.04 电脑上，锁屏、空清单、仅保留今日便签的 30 秒采样中，进程 RSS 约 49.2 MiB，按共享比例分摊后的 PSS 约 26.8 MiB，未测到新增 CPU 计时。实际占用随使用情况变化。详见[性能与测试记录](验证记录.md)。
 
 ## 打开与退出
+
+使用用户安装脚本后，如果 GNOME Dock 仍显示灰色齿轮，可运行 `touch "$HOME/.local/share/icons/hicolor"` 刷新图标。v1.1.1 的安装和卸载脚本已自动执行此操作。
 
 从应用菜单打开「日笺 DayNote」。主窗口关闭后仍可使用便签、快捷键和提醒。点击顶栏计数图标可快速添加、隐藏、找回便签或退出。若系统暂时没有托盘，可运行 `~/.local/bin/daynote --quit` 退出用户版。开机自启只显示便签，在设置中可关闭。
 

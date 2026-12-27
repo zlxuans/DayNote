@@ -8,7 +8,7 @@ mkdir -p "$root/DEBIAN"
 chmod 755 "$root"
 cat > "$root/DEBIAN/control" <<META
 Package: daynote
-Version: 1.1.0
+Version: 1.1.1
 Architecture: amd64
 Maintainer: DayNote <daynote@localhost>
 Section: utils
@@ -23,4 +23,4 @@ install -Dm644 assets/daynote.desktop "$root/usr/share/applications/daynote.desk
 install -Dm644 README.md "$root/usr/share/doc/daynote/README.md"
 install -Dm644 LICENSE "$root/usr/share/doc/daynote/copyright"
 for item in LICENSE assets/daynote.svg 验证记录.md docs/images/*.png; do install -Dm644 "$item" "$root/usr/share/doc/daynote/$item"; done
-dpkg-deb --root-owner-group --build "$root" dist/daynote_1.1.0_amd64.deb
+dpkg-deb --root-owner-group --build "$root" dist/daynote_1.1.1_amd64.deb
