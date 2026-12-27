@@ -72,9 +72,10 @@ void settings() {
         S f = QFileDialog::getOpenFileName(&dlg, "恢复备份", dir + "/backups", "数据库 (*.db)");
         if (!f.isEmpty() &&
             QMessageBox::question(&dlg, "恢复备份",
-                                  "替换当前全部任务和重复规则？恢复前会自动保留一份副本。") ==
+                                  "替换全部任务、重复规则和备忘录？不含备忘录功能的旧备份会保留当前备忘录。恢复前会自动保留一份副本。") ==
                 QMessageBox::Yes) {
             store.restore(f);
+            notes[""]->reloadMemo();
             undoTask = {};
             changed();
             popup("已恢复");

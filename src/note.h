@@ -26,7 +26,125 @@ struct Note : QWidget {
     QRect origin;
     Qt::Edges edges;
     bool moving = false, placing = false;
-    QWidget *panel = nullptr;
+    QWidget *panel = nullptr, *footer = nullptr;
+    QPushButton *memoButton = nullptr;
+    QListWidget *memos = nullptr;
+    QPushButton *addMemo = nullptr;
+    void reloadMemo() {
+        memos->clear();
+        auto q = store.sql("SELECT id,title,substr(trim(body,char(10)||char(13)||char(9)||' '),1,120) "
+                           "FROM memos ORDER BY id");
+        while (q.next()) {
+            S title = q.value(1).toString();
+            if (title.isEmpty())
+                title = q.value(2).toString().section('\n', 0, 0).trimmed();
+            auto item = new QListWidgetItem("•   " + (title.isEmpty() ? S("无标题") : title), memos);
+            item->setData(Qt::UserRole, q.value(0));
+        }
+        displayMemo();
+    }
+    void displayMemo() {
+        bool expanded = val("memoOpen").toBool();
+        S count = memos->count() ? "  " + S::number(memos->count()) : S();
+        memoButton->setText((expanded ? "▾  备忘录" : "▸  备忘录") + count);
+        memoButton->setChecked(expanded);
+        addMemo->setVisible(expanded);
+        memos->setVisible(expanded && memos->count());
+        static_cast<QVBoxLayout *>(layout())->setStretchFactor(footer, expanded && memos->count() ? 3 : 0);
+    }
+    void editMemo(qint64 entry = 0) {
+        QDialog dlg(this);
+        dlg.setWindowTitle(entry ? "编辑备忘录" : "新建备忘录");
+        dlg.resize(398, 330);
+        QVBoxLayout box(&dlg);
+        box.setContentsMargins(16, 16, 16, 16);
+        box.setSpacing(10);
+        QLineEdit title;
+        title.setPlaceholderText("标题（选填，留空取正文首行）");
+        QPlainTextEdit body;
+        body.setPlaceholderText("写下想记住的话，回车可以换段…");
+        body.setTabChangesFocus(true);
+        body.setStyleSheet("QPlainTextEdit{background:palette(base);border:1px solid #94aaa5;"
+                           "border-radius:7px;padding:6px}QPlainTextEdit:focus{border-color:#249985}");
+        if (entry) {
+            auto q = store.sql("SELECT title,body FROM memos WHERE id=?", {entry});
+            if (!q.next())
+                return;
+            title.setText(q.value(0).toString());
+            body.setPlainText(q.value(1).toString());
+        }
+        box.addWidget(&title);
+        box.addWidget(&body, 1);
+        auto actions = line(&box);
+        if (entry)
+            actions->addWidget(btn("删除", [&] {
+                if (QMessageBox::question(&dlg, "删除备忘录", "确定删除这条备忘录？",
+                                          QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
+                    store.sql("DELETE FROM memos WHERE id=?", {entry});
+                    dlg.accept();
+                }
+            }));
+        actions->addStretch();
+        actions->addWidget(btn("取消", [&] { dlg.reject(); }));
+        auto done = btn("完成", [&] {
+            store.saveMemo(entry, title.text().trimmed(), body.toPlainText());
+            dlg.accept();
+        }, "primary");
+        actions->addWidget(done);
+        auto validate = [&] {
+            done->setEnabled(!title.text().trimmed().isEmpty() || !body.toPlainText().trimmed().isEmpty());
+        };
+        connect(&title, &QLineEdit::textChanged, &dlg, validate);
+        connect(&body, &QPlainTextEdit::textChanged, &dlg, validate);
+        validate();
+        connect(&title, &QLineEdit::returnPressed, &body, [&] { body.setFocus(); });
+        body.setFocus();
+        if (dlg.exec() == QDialog::Accepted) {
+            int offset = memos->verticalScrollBar()->value();
+            reloadMemo();
+            if (entry)
+                memos->verticalScrollBar()->setValue(offset);
+            else
+                QTimer::singleShot(0, memos, [this] { memos->scrollToBottom(); });
+        }
+    }
+    void createFooter(QVBoxLayout *layout) {
+        footer = new QWidget;
+        layout->addWidget(footer);
+        auto box = new QVBoxLayout(footer);
+        box->setContentsMargins(13, 0, 10, 10);
+        box->setSpacing(3);
+        auto actions = line(box);
+        actions->addWidget(btn("＋   添加待办", [] { edit(); }, "navitem"), 1);
+        memoButton = btn("", [this] {
+            put("memoOpen", memoButton->isChecked());
+            displayMemo();
+        });
+        memoButton->setCheckable(true);
+        actions->addWidget(memoButton);
+        addMemo = btn("＋   写备忘录", [this] { editMemo(); }, "navitem");
+        box->addWidget(addMemo);
+        memos = new QListWidget;
+        memos->setAccessibleName("备忘录列表");
+        memos->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        memos->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+        memos->setTextElideMode(Qt::ElideRight);
+        memos->setCursor(Qt::PointingHandCursor);
+        memos->setMinimumHeight(30);
+        memos->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+        box->addWidget(memos, 1);
+        auto open = [this](QListWidgetItem *item) {
+            auto entry = item->data(Qt::UserRole).toLongLong();
+            QTimer::singleShot(0, this, [this, entry] { editMemo(entry); });
+        };
+        connect(memos, &QListWidget::itemClicked, this, open);
+        auto enter = new QShortcut(Qt::Key_Return, memos, nullptr, nullptr, Qt::WidgetShortcut);
+        connect(enter, &QShortcut::activated, this, [this, open] {
+            if (auto item = memos->currentItem())
+                open(item);
+        });
+        reloadMemo();
+    }
     QVariant val(S k, QVariant def = {}) { return opt(key + k, def); }
     void put(S k, QVariant v) { set(key + k, v); }
     bool mini() { return val("mini").toBool(); }
@@ -38,6 +156,9 @@ struct Note : QWidget {
         flags();
         auto v = new QVBoxLayout(this);
         v->setContentsMargins(5, 5, 5, 5);
+        v->setSpacing(5);
+        if (id.isEmpty())
+            createFooter(v);
         v->setSizeConstraint(QLayout::SetNoConstraint);
         persist.setSingleShot(true);
         connect(&persist, &QTimer::timeout, this, [this] { savePos(); });
@@ -176,9 +297,9 @@ struct Note : QWidget {
             panel->deleteLater();
         }
         panel = new QWidget;
-        layout()->addWidget(panel);
+        static_cast<QVBoxLayout *>(layout())->insertWidget(0, panel, 5);
         auto box = new QVBoxLayout(panel);
-        box->setContentsMargins(13, mini() ? 3 : 8, 10, mini() ? 3 : 10);
+        box->setContentsMargins(13, mini() ? 3 : 8, 10, mini() ? 3 : (footer ? 0 : 10));
         box->setSpacing(5);
         bool night = val("color").toInt() == 6;
         panel->setStyleSheet(
@@ -189,6 +310,13 @@ struct Note : QWidget {
                 .arg(night ? "#fffdfa" : "#393827")
                 .arg(val("font", 14).toInt())
                 .arg(night ? "#c5cecc" : "#746f52"));
+        if (footer) {
+            footer->setVisible(!mini());
+            footer->setStyleSheet(panel->styleSheet() +
+                "QListWidget{background:rgba(255,255,255,28);border-radius:7px;padding:2px}"
+                "QListWidget::item{padding:4px 6px;border-radius:5px}"
+                "QListWidget::item:hover,QListWidget::item:selected{background:rgba(42,157,143,65)}");
+        }
         auto items = id.isEmpty() ? queryList("今天", today()) : QList<J>{store.get(id)};
         int n = 0;
         for (auto t : items)

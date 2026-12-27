@@ -338,6 +338,6 @@ void taskList(QVBoxLayout *box, QList<J> list, D d, bool sticky, S pin = "") {
     rows->addStretch();
     if (!undoTask.isEmpty())
         box->addWidget(btn("撤销上次勾选", undo));
-    if (pin.isEmpty() && (sticky || view != "回收站"))
-        box->addWidget(btn("＋   添加待办", [d] { edit({}, d); }, sticky ? "navitem" : "primary"));
+    if (!sticky && view != "回收站")
+        box->addWidget(btn("＋   添加待办", [d] { edit({}, d); }, "primary"));
 }

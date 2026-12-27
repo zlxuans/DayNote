@@ -30,10 +30,26 @@ int tests() {
     VERIFY(!store.rows().first()["done"].toBool());
     store.save(store.rows().last(), 1, true);
     VERIFY(store.rows().last().contains("deleted"));
+    store.sql("ALTER TABLE memos RENAME TO legacy_placeholder");
+    store.backup(dir + "/old.db");
+    store.sql("CREATE TABLE memo(id INTEGER PRIMARY KEY CHECK(id=1),body TEXT)");
+    store.sql("INSERT INTO memo VALUES(1,?)", {"旧版第一段\n\n第二段"});
+    store.backup(dir + "/single.db");
+    store.sql("DROP TABLE memo");
+    store.sql("ALTER TABLE legacy_placeholder RENAME TO memos");
+    store.saveMemo(0, "", "保留");
+    store.restore(dir + "/old.db");
+    VERIFY(store.sql("SELECT 1 FROM memos WHERE body='保留'").next());
+    store.restore(dir + "/single.db");
+    VERIFY(store.sql("SELECT 1 FROM memos WHERE body=?", {"旧版第一段\n\n第二段"}).next());
+    store.saveMemo(0, "标题", "另一条");
     store.backup(dir + "/test.db");
+    store.sql("DELETE FROM memos");
     store.sql("DELETE FROM tasks");
     store.restore(dir + "/test.db");
     VERIFY(store.rows().size() == 3);
+    VERIFY(store.sql("SELECT 1 FROM memos WHERE title='标题' AND body='另一条'").next());
+    store.sql("DELETE FROM memos");
     store.sql("DELETE FROM tasks");
     store.sql("DELETE FROM rules");
     for (auto s : {"整理实验数据 #科研", "下午3点修改论文 !高 #科研", "晚上8点跑步 #生活",
@@ -58,12 +74,66 @@ int tests() {
     auto n = notes[""];
     n->grab().save("build/note.png");
     VERIFY(n->width() == 320 && n->height() == 420);
+    VERIFY(!n->addMemo->isVisible());
+    n->memoButton->click();
+    VERIFY(n->addMemo->isVisible());
+    S words = "记得慢一点，看看沿途的风景。\n\n灵感：用照片做一本旅行手账。";
+    auto writeMemo = [&](S title, S text, bool cancel = false, int row = -1) {
+        bool disabled = false;
+        QTimer::singleShot(40, [&] {
+            auto w = QApplication::activeModalWidget();
+            auto done = w->findChild<QPushButton *>("primary");
+            disabled = !done->isEnabled();
+            w->findChild<QLineEdit *>()->setText(title);
+            w->findChild<QPlainTextEdit *>()->setPlainText(text);
+            w->grab().save("build/memo-editor.png");
+            if (cancel)
+                w->close();
+            else
+                done->click();
+        });
+        if (row < 0)
+            n->addMemo->click();
+        else {
+            n->memos->itemClicked(n->memos->item(row));
+            qApp->processEvents();
+        }
+        qApp->processEvents();
+        return disabled;
+    };
+    VERIFY(writeMemo("", words));
+    VERIFY(n->memos->count() == 1 && n->memos->item(0)->text() == "•   记得慢一点，看看沿途的风景。");
+    VERIFY(store.sql("SELECT 1 FROM memos WHERE body=?", {words}).next());
+    writeMemo("书单", "海边的卡夫卡");
+    writeMemo("不保存", "取消", true);
+    VERIFY(n->memos->count() == 2 && n->memos->item(1)->text() == "•   书单");
+    writeMemo("旅行手账的灵感", words, false, 0);
+    refresh();
+    qApp->processEvents();
+    VERIFY(n->memos->count() == 2 && n->memos->item(0)->text() == "•   旅行手账的灵感");
+    VERIFY(queryList("今天", today()).size() == 5);
+    n->grab().save("build/memo.png");
+    n->put("color", 6);
+    refresh();
+    qApp->processEvents();
+    n->grab().save("build/memo-dark.png");
+    n->resize(240, 190);
+    qApp->processEvents();
+    n->grab().save("build/memo-small.png");
+    VERIFY(n->memos->isVisible() && n->memos->height() >= 30);
+    n->resize(320, 420);
+    n->put("color", 0);
+    n->memoButton->click();
+    VERIFY(!n->memos->isVisible());
+    n->memoButton->click();
     n->toggle("mini");
     qApp->processEvents();
     VERIFY(n->height() == 60);
     n->toggle("mini");
     qApp->processEvents();
     VERIFY(n->height() == 420);
+    VERIFY(n->memos->isVisible() && n->memos->count() == 2);
+    n->memoButton->click();
     auto t = store.rows().first();
     finish(t);
     qApp->processEvents();
@@ -155,6 +225,36 @@ int tests() {
     second["title"] = "后续";
     store.save(second, 1);
     VERIFY(store.rows("json_extract(data,'$.title')='后续'").size() == 3);
+    n->put("color", 6);
+    undoTask = {};
+    store.sql("DELETE FROM tasks");
+    store.sql("DELETE FROM rules");
+    refresh();
+    n->memoButton->click();
+    qApp->processEvents();
+    n->grab().save("build/memo-empty.png");
+    for (int i = 0; i < 10; ++i)
+        store.saveMemo(0, "记录", "正文");
+    n->reloadMemo();
+    writeMemo("最后一条", words);
+    qApp->processEvents();
+    auto bar = n->memos->verticalScrollBar();
+    VERIFY(bar->maximum() > 0 && bar->value() == bar->maximum());
+    VERIFY(n->memos->item(12)->text() == "•   最后一条");
+    QTimer::singleShot(30, [] {
+        auto dlg = QApplication::activeModalWidget();
+        for (auto button : dlg->findChildren<QPushButton *>())
+            if (button->text() == "删除") {
+                QTimer::singleShot(30, [] {
+                    auto confirm = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+                    confirm->button(QMessageBox::Yes)->click();
+                });
+                button->click();
+                return;
+            }
+    });
+    n->editMemo(n->memos->item(12)->data(Qt::UserRole).toLongLong());
+    VERIFY(n->memos->count() == 12 && !store.sql("SELECT 1 FROM memos WHERE title='最后一条'").next());
     store.daily();
     VERIFY(QFile::exists(dir + "/backups/" + iso() + ".db"));
     qInfo() << checks << "checks passed";

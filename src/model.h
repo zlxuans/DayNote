@@ -183,7 +183,27 @@ struct Store {
         sql("CREATE INDEX IF NOT EXISTS pins ON tasks(json_extract(data,'$.pin'))");
         sql("CREATE INDEX IF NOT EXISTS active ON tasks(d) WHERE json_extract(data,'$.deleted') IS NULL "
             "AND NOT coalesce(json_extract(data,'$.done'),0)");
+        sql("CREATE TABLE IF NOT EXISTS memos(id INTEGER PRIMARY KEY,title TEXT,body TEXT)");
+        if (hasTable("main", "memo"))
+            atomic([&] {
+                importLegacyMemo("main");
+                sql("DROP TABLE main.memo");
+            });
         sql("CREATE TABLE IF NOT EXISTS rules(id TEXT PRIMARY KEY,data TEXT)");
+    }
+    bool hasTable(S schema, S name) {
+        return sql("SELECT 1 FROM " + schema + ".sqlite_master WHERE type='table' AND name=?", {name}).next();
+    }
+    void importLegacyMemo(S schema) {
+        auto q = sql("SELECT body FROM " + schema + ".memo WHERE id=1");
+        if (q.next() && !q.value(0).toString().trimmed().isEmpty())
+            saveMemo(0, "", q.value(0).toString());
+    }
+    void saveMemo(qint64 id, S title, S body) {
+        if (id)
+            sql("UPDATE memos SET title=?,body=? WHERE id=?", {title, body, id});
+        else
+            sql("INSERT INTO memos(title,body) VALUES(?,?)", {title, body});
     }
     QList<J> rows(S filter = "1", QVariantList args = {}, bool rules = false) {
         QList<J> out;
@@ -346,6 +366,14 @@ struct Store {
                         " WHERE NOT json_valid(data) OR json_extract(data,'$.title') IS NULL LIMIT 1");
                     if (bad.next())
                         throw S("无效数据");
+                }
+                // Backups made before the memo feature contain only tasks and rules.
+                if (hasTable("saved", "memos")) {
+                    sql("DELETE FROM main.memos");
+                    sql("INSERT INTO main.memos SELECT id,title,body FROM saved.memos");
+                } else if (hasTable("saved", "memo")) {
+                    sql("DELETE FROM main.memos");
+                    importLegacyMemo("saved");
                 }
             });
         } catch (...) {
