@@ -3,6 +3,7 @@
 <p align="center">在月历里安排每一天，把今天要做的事贴在桌面上。</p>
 <p align="center">
   <a href="https://github.com/zlxuans/DayNote/releases/latest">下载最新版</a> ·
+  <a href="docs/WebDAV.md">WebDAV 备份指南</a> ·
   <a href="https://github.com/zlxuans/DayNote/issues/new?template=platform.yml">申请其他版本</a> ·
   <a href="https://github.com/zlxuans/DayNote/issues">反馈问题</a> ·
   <a href="LICENSE">MIT 开源许可</a>
@@ -16,10 +17,10 @@
 
 ## 三步开始使用
 
-1. 从 [GitHub Releases](https://github.com/zlxuans/DayNote/releases/latest) 下载适合系统的 `.deb` 包。在下载目录打开终端，安装 v1.1.1 可执行以下命令。
+1. 从 [GitHub Releases](https://github.com/zlxuans/DayNote/releases/latest) 下载适合系统的 `.deb` 包。在下载目录打开终端，安装 v1.2.0 可执行以下命令。
 
    ```bash
-   sudo apt install ./daynote_1.1.1_amd64.deb
+   sudo apt install ./daynote_1.2.0_amd64.deb
    ```
 
 2. 从应用菜单打开「日笺 DayNote」，按 `Ctrl + Alt + N` 输入 `明天下午3点开组会 #科研 !高`。确认识别出的日期、时间、标签和优先级后保存。
@@ -53,7 +54,7 @@
 
 ## 轻量、本地运行
 
-日笺采用 C++17、Qt 5 Widgets、SQLite 和 ICU。提醒按下一个时间点唤醒，空闲时无需定时轮询。运行应用无需 Python。
+日笺采用 C++17、Qt 5 Widgets、SQLite 和 ICU。提醒按下一个时间点唤醒，空闲时无需定时轮询。日历与清单无需 Python，使用云端备份时才会启动一次性 Python 进程。
 
 v1.0.0 在一台 Ubuntu 22.04 电脑上，锁屏、空清单、仅保留今日便签的 30 秒采样中，进程 RSS 约 49.2 MiB，按共享比例分摊后的 PSS 约 26.8 MiB，未测到新增 CPU 计时。实际占用随使用情况变化。详见[性能与测试记录](验证记录.md)。
 
@@ -89,6 +90,20 @@ v1.0.0 在一台 Ubuntu 22.04 电脑上，锁屏、空清单、仅保留今日�
 - 默认处于普通窗口下方。GNOME「显示桌面」可能隐藏工具窗口。可以用快捷键或设置中的「找回全部便签」重新定位。全屏应用可盖住置顶窗口。
 - 独立便签和原任务共用一条记录。完成后自动隐藏，关闭仅取消独立展示。显示器断开时回退到主屏，未手动移动时重连可恢复原位置。
 
+## WebDAV 云端备份
+
+**[查看 WebDAV 备份指南](docs/WebDAV.md)** · 坚果云配置示例、首次备份、自动清理、换机恢复与故障排查。
+
+云备份默认关闭。在「设置 → 数据与备份 → 云端备份」中配置。需要支持 HTTPS、Basic 认证、PROPFIND、PUT 和 GET 的 WebDAV 服务。请先在网盘创建专用目录，填写其最终地址（例如 `https://example.org/dav/DayNote/`）、账号和网盘生成的应用密码。客户端校验证书并拒绝重定向。
+
+1. 点击「测试连接 / 刷新」检查目录读取权限。另设一个至少 12 个字符的独立备份口令，输入两次并妥善保管。**丢失口令将无法解密，修改口令不会重新加密历史文件。**
+2. 点击「立即备份」生成本机数据库快照，先加密再上传，回读比对通过才算成功。手动操作不要求保存配置。单份数据库上限 64 MiB，备份包括待办、重复规则和备忘录，不包括设置和凭据。
+3. 若需要每天自动备份，勾选后点击「保存配置」。账号和目录保存在本机 settings.ini，应用密码与口令存入 GNOME 系统密钥环。只保存一组配置，切换账号或目录会替换原凭据。启动或跨日后执行，已成功备份的当天跳过。失败可在云端备份页查看并手动重试。「清除配置」移除凭据并关闭自动备份，保留云端文件。
+4. 恢复时刷新列表，选择本地时间显示的历史版本，填写当时的备份口令，点击「恢复所选版本」。确认后在本机解密并校验，恢复前保留当前数据库副本。云端版本不会自动合并。
+5. 默认不删除历史文件。可选只保留本机最近 30 份，启用后每次上传校验成功会尝试删除本机更早的版本，需要 DELETE 权限。请勿在不同设备间复制 settings.ini 中的设备标识。
+
+云端文件使用 [PyNaCl Aead](https://pynacl.readthedocs.io/en/latest/secret/)（XChaCha20-Poly1305）和 [Argon2id](https://doc.libsodium.org/password_hashing/default_phf)（64 MiB、2 次迭代），每份单独生成盐和随机 nonce。文件名含 UTC 时间和随机设备标识，网盘仍可见大小。原始数据库、本机快照和原有本地备份保持明文。
+
 ## 数据和备份
 
 用户数据默认位于 `~/.local/share/daynote/`，含 daynote.db、settings.ini、backups/。数据以当前用户权限在本机明文保存。设置中可打开目录、备份和恢复数据库。每天首次启动或跨日时备份，自动备份和回收站保留 30 天。恢复会替换任务、重复规则和备忘录（恢复 v1.0.0 备份会保留当前备忘录），原数据库另存为 before-*.db。恢复前副本和自行导出的文件需自行保管。外观和窗口位置保存在 settings.ini，数据库恢复不影响它们。
@@ -101,13 +116,15 @@ JSON、CSV、ICS 导出已生成的未删除实例。ICS 读入常规 VEVENT 和
 
 当前用户安装和系统安装任选一种。用户版执行 `./install.sh`，卸载执行 `./uninstall.sh`，会保留个人数据。系统安装可使用 dist 下的 deb 包，首次运行自动创建当前用户的自启项。移除系统包前建议在设置中关闭自启。
 
-在 Ubuntu 22.04 上编译需 build-essential、pkg-config、qtbase5-dev、qtbase5-dev-tools、libx11-dev、libicu-dev、libglib2.0-dev。运行还需要 libqt5sql5-sqlite、libqt5svg5 和 GNOME 设置架构。安装包以 ICU 70 为目标。执行以下命令：
+在 Ubuntu 22.04 上编译需 build-essential、pkg-config、qtbase5-dev、qtbase5-dev-tools、libx11-dev、libicu-dev、libglib2.0-dev。运行还需要 libqt5sql5-sqlite、libqt5svg5 和 GNOME 设置架构。云端备份另需 python3、python3-nacl（至少 1.5）、python3-defusedxml、python3-gi、gir1.2-secret-1，保存凭据需要可用的系统密钥环。安装包以 ICU 70 为目标。执行以下命令：
 
 ```sh
 make
 make test
 make deb
 ```
+
+构建后在 Ubuntu 上执行 `tests/cloud-keyring.sh`，用临时密钥环、独立会话总线和本机 HTTPS 服务测试云备份。测试还需要 openssl、dbus-run-session 和 gnome-keyring-daemon。
 
 make test 使用临时数据和无头窗口，生成 build/main.png、dark.png、note.png、edit.png。X11 桌面下可在退出日笺后运行 `dbus-run-session -- /usr/bin/python3 tests/integration.py`，通过私有总线模拟延迟注册的托盘与通知服务，依赖 python3-dbus 和 python3-gi。性能采样可用 `python3 tests/idle.py 进程号 30`。进程上下文切换数不能直接等同于定时器唤醒数。
 

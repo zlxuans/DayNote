@@ -1,1 +1,1 @@
-<RCC><qresource><file>daynote.svg</file><file>check.svg</file><file>days.txt</file></qresource></RCC>
+<RCC><qresource><file>daynote.svg</file><file>check.svg</file><file>days.txt</file><file alias="cloud.py">../src/cloud.py</file></qresource></RCC>

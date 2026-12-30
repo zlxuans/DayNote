@@ -4,6 +4,7 @@
 #include "ui.h"
 #include "list.h"
 #include "note.h"
+#include "cloud.h"
 #include "window.h"
 #include "runtime.h"
 #include "tests.h"

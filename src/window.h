@@ -56,6 +56,7 @@ void settings() {
     box.addSpacing(10);
     box.addWidget(label("数据与备份", "big"));
     auto files = line(&box);
+    files->addWidget(btn("云端备份", [&] { Cloud::settings(&dlg); }));
     files->addWidget(btn("立即备份", [&] {
         S f = QFileDialog::getSaveFileName(&dlg, "备份到新文件", "DayNote-" + iso() + ".db",
                                            "数据库 (*.db)");

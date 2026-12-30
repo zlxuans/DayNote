@@ -257,6 +257,60 @@ int tests() {
     VERIFY(n->memos->count() == 12 && !store.sql("SELECT 1 FROM memos WHERE title='最后一条'").next());
     store.daily();
     VERIFY(QFile::exists(dir + "/backups/" + iso() + ".db"));
+    VERIFY(!Cloud::enabled("auto") && !Cloud::active);
+    QTimer::singleShot(50, [] {
+        auto w = QApplication::activeModalWidget();
+        w->grab().save("build/cloud.png");
+        w->close();
+    });
+    Cloud::settings(mainWin);
+    S testUrl = qEnvironmentVariable("DAYNOTE_TEST_DAV");
+    if (testUrl.startsWith("https://127.0.0.1:")) {
+        auto perform = [&](S action, S file = "") {
+            J result;
+            QEventLoop loop;
+            J job{{"action", action}, {"file", file}, {"url", testUrl}, {"user", "user"},
+                  {"token", "token"}, {"password", "dummy test phrase"}};
+            Cloud::start(job, [&](J response, S path) {
+                result = response;
+                if (action == "restore" && !response.contains("error"))
+                    store.restore(path);
+                loop.quit();
+            });
+            if (Cloud::active)
+                loop.exec();
+            if (result.contains("error"))
+                throw str(result, "error");
+            return result;
+        };
+        store.put(parse("云端验证", today()));
+        perform("upload");
+        auto files = perform("list")["files"].toArray();
+        VERIFY(files.size() == 1);
+        store.sql("DELETE FROM tasks");
+        store.sql("DELETE FROM memos");
+        perform("restore", files.first().toString());
+        VERIFY(store.rows().size() == 1 && str(store.rows().first(), "title") == "云端验证");
+        VERIFY(store.sql("SELECT 1 FROM memos WHERE title='旅行手账的灵感'").next());
+        if (qEnvironmentVariableIsSet("DAYNOTE_TEST_PRIVATE_KEYRING")) {
+            perform("save");
+            set("cloud/url", testUrl);
+            set("cloud/user", "user");
+            set("cloud/auto", true);
+            Cloud::daily();
+            VERIFY(Cloud::active);
+            QEventLoop loop;
+            QObject::connect(Cloud::active, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
+                             &loop, &QEventLoop::quit);
+            loop.exec();
+            VERIFY(Cloud::value("last") == iso());
+            Cloud::daily();
+            VERIFY(!Cloud::active);
+            VERIFY(perform("list")["files"].toArray().size() == 2);
+            perform("forget");
+        }
+        VERIFY(!Cloud::active && !cfg->contains("cloud/password") && !cfg->contains("cloud/token"));
+    }
     qInfo() << checks << "checks passed";
     return 0;
 }

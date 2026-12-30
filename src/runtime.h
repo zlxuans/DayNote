@@ -88,6 +88,8 @@ void refresh() {
             selected = today().addDays(1);
         activeDate = today();
         store.daily();
+        if (!testing && Cloud::enabled("auto"))
+            QTimer::singleShot(8000, qApp, Cloud::daily);
     }
     store.atomic([] { store.expand(qMax(today().addDays(42), selected.addDays(42))); });
     schedule();
